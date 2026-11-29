@@ -1334,6 +1334,38 @@ async def update_user_settings(query, stype="main"):
 async def send_user_settings(_, message):
     from_user = message.from_user
     handler_dict[from_user.id] = False
+    args = message.command
+    if len(args) > 1 and args[1] in ("-s", "-set"):
+        set_arg = args[2].strip().lower() if len(args) > 2 else None
+        reply_to = message.reply_to_message
+        if message.photo:
+            # photo sent with "/usetting -s thumb" as its caption
+            reply_to = message
+        if set_arg == "thumb" and reply_to and (reply_to.photo or reply_to.document):
+            if not reply_to.from_user or reply_to.from_user.id != from_user.id:
+                await send_message(
+                    message, "<i>Reply to your own photo to set it as thumbnail.</i>"
+                )
+                return
+            des_dir = await create_thumb(reply_to, from_user.id)
+            if not des_dir:
+                await send_message(
+                    message, "<i>Could not save that image as a thumbnail.</i>"
+                )
+                return
+            update_user_ldata(from_user.id, "THUMBNAIL", des_dir)
+            await database.update_user_doc(from_user.id, "THUMBNAIL", des_dir)
+            msg, button = await get_user_settings(from_user, "thumb")
+            await send_message(message, msg, button)
+            return
+        await send_message(
+            message,
+            "<b><u>Available Flags :</u></b>\n"
+            "Reply to your own photo with the command below to save it directly "
+            "without opening the settings menu.\n\n"
+            "<b>Custom Thumbnail :</b>\n<code>/usetting -s thumb</code>",
+        )
+        return
     msg, button = await get_user_settings(from_user)
     await send_message(message, msg, button)
 
