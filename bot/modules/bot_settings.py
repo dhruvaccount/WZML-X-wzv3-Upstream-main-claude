@@ -353,6 +353,7 @@ ONOFF_VARS = [
     "DISABLE_STREAM",
     "DISABLE_YTDLP",
 ]
+ONOFF_VARS.sort()
 
 LIMIT_VARS = [
     "DIRECT_LIMIT",
@@ -379,8 +380,11 @@ LIMIT_VARS = [
     "SEARCH_LIMIT",
     "STATUS_LIMIT",
 ]
+LIMIT_VARS.sort()
 
 LIMIT_UNITS = {
+    "BIG_TASK_LIMIT": " per user",
+    "BIG_TASK_BOT_LIMIT": " tasks",
     "CPU_LIMIT": "%",
     "PLAYLIST_LIMIT": " items",
     "SEARCH_LIMIT": " results",
@@ -501,7 +505,7 @@ async def get_buttons(key=None, edit_type=None, edit_mode=False):
             for k, v in Config.get_all().items()
             if not k.startswith("DISABLE_") and k not in LIMIT_VARS
         }
-        all_keys = list(conf_dict.keys())
+        all_keys = sorted(conf_dict)
         for k in all_keys[start : 10 + start]:
             buttons.data_button(k, f"botset editvar {k}")
         buttons.data_button("Back", "botset back")
