@@ -168,6 +168,64 @@ async def start_from_queued():
                     await start_dl_from_queued(mid)
 
 
+# mid -> [user_id, claimed_at, seen_in_task_dict]; keeps the count right even
+# while a task is not yet listed in task_dict, and drops finished tasks.
+_big_claims = {}
+
+
+def _big_task_check(listener, size):
+    """One user may run only BIG_TASK_LIMIT big tasks at a time in this bot."""
+    _big_claims.pop(listener.mid, None)
+    big_size = safe_int(Config.BIG_TASK_SIZE) * 1024**3
+    heavy_size = safe_int(Config.HEAVY_TASK_SIZE) * 1024**3
+    if not (big_size or heavy_size):
+        return ""
+
+    split_size = getattr(listener, "split_size", 0)
+    split_size = split_size if isinstance(split_size, int) else 0
+    needs_split = bool(
+        listener.is_leech and split_size and size > split_size
+    )
+    heavy = bool(
+        listener.extract
+        or listener.compress
+        or listener.is_torrent
+        or listener.is_qbit
+        or needs_split
+    )
+    is_big = bool(big_size and size >= big_size) or bool(
+        heavy_size and heavy and size >= heavy_size
+    )
+    if not is_big:
+        return ""
+
+    now = time()
+    for mid, claim in list(_big_claims.items()):
+        if mid in task_dict:
+            claim[2] = True
+        elif claim[2] or now - claim[1] > 60:
+            del _big_claims[mid]
+    mine = [mid for mid, claim in _big_claims.items() if claim[0] == listener.user_id]
+    max_big = safe_int(Config.BIG_TASK_LIMIT) or 1
+    if len(mine) >= max_big:
+        running_name = ""
+        if (task := task_dict.get(mine[0])) is not None:
+            running_name = str(getattr(task.listener, "name", "") or "")
+        name_line = f"\n┠ <b>Running</b> → <code>{running_name[:60]}</code>" if running_name else ""
+        return (
+            f"┠ <b>Big Task Limit</b> → You already have {len(mine)} big task running in this bot{name_line}\n"
+            "┠ <i>Wait for it to finish, or use another bot</i>"
+        )
+    bot_limit = safe_int(Config.BIG_TASK_BOT_LIMIT)
+    if bot_limit and len(_big_claims) >= bot_limit:
+        return (
+            f"┠ <b>Bot Busy</b> → This bot is already running {len(_big_claims)} big task(s) (max {bot_limit})\n"
+            "┠ <i>Try another bot, or wait for one to finish</i>"
+        )
+    _big_claims[listener.mid] = [listener.user_id, now, listener.mid in task_dict]
+    return ""
+
+
 async def limit_checker(listener, yt_playlist=0):
     LOGGER.info("Checking Size Limit...")
     if await CustomFilters.sudo("", listener.message):
@@ -224,6 +282,9 @@ async def limit_checker(listener, yt_playlist=0):
                 size, limit, any([listener.compress, listener.extract])
             ):
                 limit_exceeded = f"┠ <b>Threshold Storage Limit</b> → {get_readable_file_size(limit)}"
+
+    if not limit_exceeded:
+        limit_exceeded = _big_task_check(listener, size)
 
     if limit_exceeded:
         return limit_exceeded + f"\n┖ <b>Task By</b> → {listener.tag}"

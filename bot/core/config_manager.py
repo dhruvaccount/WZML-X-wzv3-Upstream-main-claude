@@ -61,8 +61,8 @@ class Config:
     VIKINGFILE_FOLDER = ""
     GDRIVE_ID = ""
     GD_DESP = "Uploaded with WZ Bot"
-    AUTHOR_NAME = "Dhruv Mirror"
-    AUTHOR_URL = "https://t.me/DhruvMirrorUpdates"
+    AUTHOR_NAME = "WZML-X"
+    AUTHOR_URL = "https://t.me/WZML_X"
     INSTADL_API = ""
     IMDB_TEMPLATE = ""
     IMAGES = []
@@ -162,6 +162,10 @@ class Config:
     TORRENT_TIMEOUT = 0
     TIMEZONE = "Asia/Kolkata"
     USER_MAX_TASKS = 0
+    BIG_TASK_SIZE = 0
+    HEAVY_TASK_SIZE = 0
+    BIG_TASK_LIMIT = 1
+    BIG_TASK_BOT_LIMIT = 0
     USER_TIME_INTERVAL = 0
     UPLOAD_PATHS = {}
     DRIVE_CATEGORY_MODE = False

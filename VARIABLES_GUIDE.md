@@ -774,3 +774,29 @@ Example: `UPSTREAM_REPO = "https://github.com/yourname/your-fork"`
 Update ke liye branch.
 
 Example: `UPSTREAM_BRANCH = "wzv3"`
+
+## 17. Big Task Rule (added by the patch)
+
+Limits how many heavy tasks one user can run at the same time **in one bot**. Owner and sudo users are exempt. The check runs once the task's size is known.
+
+### `BIG_TASK_SIZE`  *(default: `0` = off)*
+Size in GB. Any task this big or bigger counts as a "big task".
+
+Example: `BIG_TASK_SIZE = 40`  (a 40 GB or larger task is big)
+
+### `HEAVY_TASK_SIZE`  *(default: `0` = off)*
+Size in GB. A "heavy" task (torrent, extract, archive/zip, or a leech that needs splitting) this big or bigger counts as big, even if it is below `BIG_TASK_SIZE`. Leech splitting is detected by the total size being above the split size, so it is approximate.
+
+Example: `HEAVY_TASK_SIZE = 30`  (a 30 GB torrent or extraction is big)
+
+### `BIG_TASK_LIMIT`  *(default: `1`)*
+How many big tasks one user can run at once in this bot.
+
+Example: `BIG_TASK_LIMIT = 1`
+
+With the three examples above, a user can run one big task at a time in each bot. The second one is rejected with a "Big Task Limit" message until the first finishes or is cancelled.
+
+### `BIG_TASK_BOT_LIMIT`  *(default: `0` = off)*
+How many big tasks the **whole bot** (all users together) can run at once. When it is full, a new big task is rejected with a "Bot Busy – try another bot or wait" message. Owner and sudo tasks are not counted.
+
+Example: `BIG_TASK_BOT_LIMIT = 2`

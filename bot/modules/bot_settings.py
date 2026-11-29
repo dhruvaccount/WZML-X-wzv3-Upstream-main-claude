@@ -92,6 +92,10 @@ DEFAULT_VALUES = {
     "QUEUE_DOWNLOAD": 0,
     "QUEUE_UPLOAD": 0,
     "USER_MAX_TASKS": 0,
+    "BIG_TASK_SIZE": 0,
+    "HEAVY_TASK_SIZE": 0,
+    "BIG_TASK_LIMIT": 1,
+    "BIG_TASK_BOT_LIMIT": 0,
 }
 
 BOOL_VARS = [
@@ -288,6 +292,10 @@ DEFAULT_DESP = {
     "TORRENT_TIMEOUT": "Dead torrent timeout in seconds. 0 = disabled.",
     "TIMEZONE": "Timezone for messages. Default: Asia/Kolkata.",
     "USER_MAX_TASKS": "Max concurrent tasks per user. 0 = unlimited.",
+    "BIG_TASK_SIZE": "Any task this size (GB) or bigger counts as a big task. 0 = off.",
+    "HEAVY_TASK_SIZE": "A torrent/extract/archive/split task this size (GB) or bigger counts as a big task. 0 = off.",
+    "BIG_TASK_LIMIT": "Max big tasks one user can run at the same time in this bot. Default 1.",
+    "BIG_TASK_BOT_LIMIT": "Max big tasks the whole bot (all users together) runs at once. 0 = off.",
     "USER_TIME_INTERVAL": "Cooldown between tasks per user in seconds. 0 = disabled.",
     "UPLOAD_PATHS": "Custom upload paths per extension. Dict format.",
     "UPSTREAM_REPO": "GitHub repo URL for bot updates.",
@@ -362,6 +370,10 @@ LIMIT_VARS = [
     "EXTRACT_LIMIT",
     "ARCHIVE_LIMIT",
     "STORAGE_LIMIT",
+    "BIG_TASK_SIZE",
+    "HEAVY_TASK_SIZE",
+    "BIG_TASK_LIMIT",
+    "BIG_TASK_BOT_LIMIT",
     "CPU_LIMIT",
     "RSS_SIZE_LIMIT",
     "SEARCH_LIMIT",
