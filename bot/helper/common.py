@@ -288,8 +288,8 @@ class TaskConfig:
         return seats
 
     async def pick_leech_dump(self):
-        """User has 2+ personal dumps and gave no -ud/-up: ask which one to use.
-        Timeout or "All dumps" keeps the old behaviour (copy to every dump)."""
+        """User has 2+ personal dumps and gave no -ud/-up: let them tick any
+        number of dumps. Nothing ticked / timeout = copy to every dump."""
         wanted = str(self.dump_dest or "").strip()
         if wanted.casefold() == "all" and wanted not in dump_chats_for(self.user_id):
             self.dump_dest = ""  # -ud all: copy to every dump, no prompt
@@ -305,14 +305,64 @@ class TaskConfig:
             or not self.user_dict.get("DUMP_ASK", True)
         ):
             return
-        all_label = "All dumps"
-        options = {all_label: "__all__", **{k: v for k, v in mine.items() if k != all_label}}
-        picked, is_cancelled = await open_dump_chat_btns(self.message, options)
+        picked, is_cancelled = await open_dump_chat_btns(
+            self.message, dict(mine), multi=True
+        )
         if is_cancelled:
             self.is_cancelled = True
             return
-        if picked and picked != "__all__":
-            self.dump_dest = str(picked)
+        if picked and len(picked) < len(mine):
+            # keep the chat values; resolve_leech_dumps accepts ids/@names/id|topic
+            self.dump_dest = ",".join(str(v) for v in picked)
+
+    async def resolve_leech_dumps(self, wanted):
+        """-ud may list several dumps: "A,B" / "A B" / ids / @name / id|topic.
+        Returns [(chat, thread_id), ...]. Dumps are only COPY targets: the file
+        itself is always uploaded to the log chat, where the bot and the user
+        session are admins."""
+        dump_chats = dump_chats_for(self.user_id)
+        text = str(wanted).strip()
+        if text in dump_chats:
+            tokens = [text]
+        else:
+            tokens = [t.strip() for t in re.split(r"[,\n]", text) if t.strip()]
+            if len(tokens) == 1 and " " in tokens[0]:
+                parts = tokens[0].split()
+                if all(
+                    p in dump_chats
+                    or isinstance(parse_dest(p)[0], int)
+                    or p.startswith("@")
+                    for p in parts
+                ):
+                    tokens = parts
+        seats = []
+        for token in tokens:
+            found = await self.resolve_dump_dest(token)
+            if self.is_cancelled:
+                return []
+            seat = parse_dest(found)
+            if seat[0] and seat not in seats:
+                seats.append(seat)
+        return seats
+
+    async def check_dump_access(self, seats):
+        """Fail early (before a long download) for dumps the bot cannot post to.
+        Returns the usable seats and tells the user about the rest."""
+        ok, bad = [], []
+        for chat, thread in seats:
+            try:
+                await TgClient.bot.get_chat(chat)
+                ok.append((chat, thread))
+            except Exception as e:
+                bad.append(f"<code>{chat}</code> ({type(e).__name__})")
+        if bad:
+            await send_message(
+                self.message,
+                "<b>Skipped dump chats</b> (add the bot as admin there with "
+                "post rights):\n" + "\n".join(bad)
+                + "\n\nThe file will still be uploaded to the main log chat.",
+            )
+        return ok
 
     async def resolve_dump_dest(self, wanted):
         dump_chats = dump_chats_for(self.user_id)
@@ -596,7 +646,13 @@ class TaskConfig:
             if self.is_cancelled:
                 return
             if self.dump_dest:
-                self.leech_dests = []
+                # picked dump(s) replace the default personal dumps, but are
+                # only COPY targets - never the upload chat (see below)
+                self.leech_dests = await self.resolve_leech_dumps(self.dump_dest)
+                if self.is_cancelled:
+                    return
+            if self.leech_dests:
+                self.leech_dests = await self.check_dump_access(self.leech_dests)
 
             self.cmd_up_dest = self.up_dest
             if self.cmd_up_dest:
@@ -624,17 +680,15 @@ class TaskConfig:
             if self.hybrid_leech:
                 self.transmission_mode = "both"
 
+            # Upload ALWAYS goes to the main log chat (bot + user session are
+            # admins there, so >2GB user-session uploads work). Dumps then get
+            # a server-side bot copy, which needs no session and has no size cap.
             self.up_dest = primary_log_chat()
-            if not self.dump_dest:
-                # extra chats in LEECH_LOG_CHAT get a copy of every upload
-                for extra in log_chats()[1:]:
-                    seat = parse_dest(extra)
-                    if seat[0] and seat not in self.leech_dests:
-                        self.leech_dests.append(seat)
-            if self.dump_dest:
-                self.up_dest = await self.resolve_dump_dest(self.dump_dest)
-                if self.is_cancelled:
-                    return
+            # extra chats in LEECH_LOG_CHAT get a copy of every upload
+            for extra in log_chats()[1:]:
+                seat = parse_dest(extra)
+                if seat[0] and seat not in self.leech_dests:
+                    self.leech_dests.append(seat)
             if self.up_dest:
                 if not isinstance(self.up_dest, int):
                     self.up_dest, self.chat_thread_id = parse_dest(self.up_dest)

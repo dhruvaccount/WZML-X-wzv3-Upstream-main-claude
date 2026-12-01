@@ -19,6 +19,7 @@ from pyrogram.enums import ButtonStyle
 from ..helper.telegram_helper.button_build import ButtonMaker
 from ..helper.telegram_helper.filters import CustomFilters
 from ..helper.telegram_helper.message_utils import (
+    dump_menu,
     edit_message,
     open_category_btns,
     send_message,
@@ -175,36 +176,29 @@ async def confirm_dump_chat(client, query):
     elif data[3] == "scancel":
         bot_cache[cache_key][2] = True
         return
-    dump_chats = bot_cache[cache_key][4]
+    entry = bot_cache[cache_key]
+    dump_chats = entry[4]
+    selected = entry[5]
+    multi = entry[6]
     dump_names = list(dump_chats)
-    try:
-        dump_name = dump_names[int(data[3])]
-    except (ValueError, IndexError):
-        return await query.answer(text="Unknown dump chat!", show_alert=True)
+    if data[3] == "all" and multi:
+        if len(selected) == len(dump_names):
+            selected.clear()
+        else:
+            selected.update(dump_names)
+    else:
+        try:
+            dump_name = dump_names[int(data[3])]
+        except (ValueError, IndexError):
+            return await query.answer(text="Unknown dump chat!", show_alert=True)
+        if multi:
+            selected.symmetric_difference_update({dump_name})
+        else:
+            selected.clear()
+            selected.add(dump_name)
     await query.answer()
-    bot_cache[cache_key][0] = dump_chats[dump_name]
-    buttons = ButtonMaker()
-    for i, name in enumerate(dump_names):
-        buttons.data_button(
-            f"{'✓️' if dump_name == name else ''} {name}",
-            f"sdump {user_id} {msg_id} {i}",
-        )
-    buttons.data_button(
-        "Cancel",
-        f"sdump {user_id} {msg_id} scancel",
-        "footer",
-        style=ButtonStyle.DANGER,
+    remaining = get_readable_time(max(0, 60 - (time() - entry[3])))
+    text, markup = dump_menu(
+        user_id, msg_id, dump_chats, selected, remaining, multi, entry[7]
     )
-    buttons.data_button(
-        f"Done ({get_readable_time(60 - (time() - bot_cache[cache_key][3]))})",
-        f"sdump {user_id} {msg_id} sdone",
-        "footer",
-        style=ButtonStyle.SUCCESS,
-    )
-    await edit_message(
-        query.message,
-        f"<b>Select the dump chat for this task</b>\n\n"
-        f"<i><b>Dump Chat:</b></i> <code>{dump_name}</code>\n\n"
-        f"<b>Timeout:</b> 60 sec",
-        buttons.build_menu(3),
-    )
+    await edit_message(query.message, text, markup)

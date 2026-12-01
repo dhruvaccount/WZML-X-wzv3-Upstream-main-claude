@@ -3,6 +3,20 @@ from asyncio import sleep
 from PIL import Image
 from pyrogram import StopTransmission
 from pyrogram.errors import FloodWait, PhotoInvalidDimensions
+
+import pyrogram.errors as _pgerr
+
+# errors meaning "THIS client can't see/post in that chat" (not in it, no hash)
+_CANT_REACH = tuple(
+    getattr(_pgerr, n)
+    for n in (
+        "ChannelInvalid",
+        "PeerIdInvalid",
+        "ChannelPrivate",
+        "ChatWriteForbidden",
+    )
+    if hasattr(_pgerr, n)
+)
 from pyrogram.types import ReplyParameters
 
 try:
@@ -26,6 +40,14 @@ from ..ext_utils.media_utils import (
 )
 from ..ext_utils.bot_utils import parse_dest, primary_log_chat
 from ..ext_utils.tmdb_utils import get_auto_thumbnail
+
+
+# (client_idx, chat_id) pairs that failed once - skipped for the rest of the run
+_BLOCKED = set()
+
+
+class NoUsableClient(Exception):
+    pass
 
 
 class HypertgUpload(HypertgTransfer):
@@ -138,26 +160,36 @@ class HypertgUpload(HypertgTransfer):
         else:
             upload_chat_id, thread_id = reply_target.chat.id, None
         try:
+            sent = None
             if use_hyper:
                 hyper_rply = (
                     reply_msg_id if upload_chat_id == reply_target.chat.id else None
                 )
-                sent = await self._hyper_send(
-                    file_path,
-                    key,
-                    thumb,
-                    cap_mono,
-                    upload_chat_id,
-                    hyper_rply,
-                    thread_id,
-                    duration=duration,
-                    width=width,
-                    height=height,
-                    artist=artist,
-                    title=title,
-                    user_only=hyper_user_only,
-                )
-            else:
+                try:
+                    sent = await self._hyper_send(
+                        file_path,
+                        key,
+                        thumb,
+                        cap_mono,
+                        upload_chat_id,
+                        hyper_rply,
+                        thread_id,
+                        duration=duration,
+                        width=width,
+                        height=height,
+                        artist=artist,
+                        title=title,
+                        user_only=hyper_user_only,
+                    )
+                except NoUsableClient:
+                    LOGGER.warning(
+                        f"No helper client can reach {upload_chat_id}; "
+                        "falling back to the main client"
+                    )
+                    use_hyper = False
+                    if up_size > 2097152000 and TgClient.user:
+                        user_session = True
+            if not use_hyper:
                 direct_rply = (
                     reply_msg_id if upload_chat_id == reply_target.chat.id else None
                 )
@@ -239,16 +271,57 @@ class HypertgUpload(HypertgTransfer):
         title="",
         user_only=False,
     ):
-        if user_only:
-            candidates = {
-                k: self.work_loads.get(k, 0) for k in self.clients if k < 0
-            }
-            if not candidates:
-                idx = self._pick_client()
-            else:
-                idx = min(candidates, key=candidates.get)
-        else:
-            idx = self._pick_client()
+        while True:
+            ids = [
+                i
+                for i in self.client_ids
+                if (i, chat_id) not in _BLOCKED and (i < 0 or not user_only)
+            ]
+            if not ids:
+                raise NoUsableClient(f"no client can reach chat {chat_id}")
+            idx = min(ids, key=lambda i: self.work_loads.get(i, 0))
+            try:
+                # pyrogram uploads the whole file BEFORE resolving the peer, so
+                # check reachability first or a bad client wastes the full upload
+                await self.clients[idx].resolve_peer(chat_id)
+                return await self._hyper_send_with(
+                    idx,
+                    file_path,
+                    key,
+                    thumb,
+                    cap_mono,
+                    chat_id,
+                    reply_msg_id,
+                    thread_id,
+                    duration,
+                    width,
+                    height,
+                    artist,
+                    title,
+                )
+            except _CANT_REACH as e:
+                _BLOCKED.add((idx, chat_id))
+                LOGGER.warning(
+                    f"HypertgUL client {idx} cannot reach {chat_id} "
+                    f"({type(e).__name__}); trying another client"
+                )
+
+    async def _hyper_send_with(
+        self,
+        idx,
+        file_path,
+        key,
+        thumb,
+        cap_mono,
+        chat_id,
+        reply_msg_id,
+        thread_id,
+        duration,
+        width,
+        height,
+        artist,
+        title,
+    ):
         client = self.clients[idx]
         self.work_loads[idx] += 1
 

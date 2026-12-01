@@ -726,16 +726,22 @@ async def open_drive_clean(message):
     return drive_id, is_cancelled, cat_name
 
 
-async def open_dump_chat_btns(message, dump_chats, invalid_name=None):
-    user_id = message.from_user.id
-    msg_id = message.id
-    cache_key = f"sdump_{msg_id}"
+def dump_menu(user_id, msg_id, dump_chats, selected, remaining, multi, invalid_name=None):
+    """Build (text, markup) for the dump picker.
+    multi=True  -> each dump toggles on/off, plus an "All dumps" toggle.
+    multi=False -> classic single choice."""
+    names = list(dump_chats)
     buttons = ButtonMaker()
-    dump_names = list(dump_chats)
-    selected_name = dump_names[0] if dump_names else None
-    for i, name in enumerate(dump_names):
+    if multi and len(names) > 1:
+        all_on = len(selected) == len(names)
         buttons.data_button(
-            f"{'✓️' if i == 0 else ''} {name}",
+            f"{'✅ ' if all_on else ''}All dumps",
+            f"sdump {user_id} {msg_id} all",
+            "header",
+        )
+    for i, name in enumerate(names):
+        buttons.data_button(
+            f"{'✅ ' if name in selected else ''}{name}",
             f"sdump {user_id} {msg_id} {i}",
         )
     buttons.data_button(
@@ -745,7 +751,7 @@ async def open_dump_chat_btns(message, dump_chats, invalid_name=None):
         style=ButtonStyle.DANGER,
     )
     buttons.data_button(
-        "Done (60)",
+        f"Done ({remaining})",
         f"sdump {user_id} {msg_id} sdone",
         "footer",
         style=ButtonStyle.SUCCESS,
@@ -753,29 +759,61 @@ async def open_dump_chat_btns(message, dump_chats, invalid_name=None):
     invalid_hint = (
         f"\n\n<b>Unknown dump:</b> <code>{invalid_name}</code>" if invalid_name else ""
     )
-    prompt = await send_message(
-        message,
-        f"<b>Select the dump chat for this task</b>{invalid_hint}\n\n"
-        f"<i><b>Dump Chat:</b></i> <code>{selected_name or 'None'}</code>\n\n"
-        f"<b>Timeout:</b> 60 sec",
-        buttons.build_menu(3),
+    if multi:
+        chosen = ", ".join(n for n in names if n in selected)
+        shown = chosen or "Nothing selected (Done = all dumps)"
+        title = "Select the dump chats for this task (tap to toggle)"
+        label = "Selected"
+    else:
+        shown = ", ".join(n for n in names if n in selected) or "None"
+        title = "Select the dump chat for this task"
+        label = "Dump Chat"
+    text = (
+        f"<b>{title}</b>{invalid_hint}\n\n"
+        f"<i><b>{label}:</b></i> <code>{shown}</code>\n\n"
+        f"<b>Timeout:</b> 60 sec"
     )
+    return text, buttons.build_menu(2 if multi else 3)
+
+
+async def open_dump_chat_btns(message, dump_chats, invalid_name=None, multi=False):
+    """Returns (picked, is_cancelled).
+    multi=False: picked is one chat value (or None).
+    multi=True : picked is a list of chat values; empty list means "all"."""
+    user_id = message.from_user.id
+    msg_id = message.id
+    cache_key = f"sdump_{msg_id}"
+    dump_names = list(dump_chats)
+    selected = set() if multi else set(dump_names[:1])
+    text, markup = dump_menu(
+        user_id, msg_id, dump_chats, selected, "60", multi, invalid_name
+    )
+    prompt = await send_message(message, text, markup)
     start_time = time()
+    # [picked, done, cancelled, start_time, dump_chats, selected_names, multi, invalid]
     bot_cache[cache_key] = [
-        dump_chats.get(selected_name),
+        None,
         False,
         False,
         start_time,
         dump_chats,
+        selected,
+        multi,
+        invalid_name,
     ]
     while time() - start_time <= 60:
         await sleep(0.5)
         if bot_cache[cache_key][1] or bot_cache[cache_key][2]:
             break
-    up_dest, _, is_cancelled, _start, _chats = bot_cache[cache_key]
+    _, _done, is_cancelled, _start, _chats, selected, _multi, _inv = bot_cache[
+        cache_key
+    ]
+    del bot_cache[cache_key]
     if not is_cancelled:
         await delete_message(prompt)
     else:
         await edit_message(prompt, "<b>Task Cancelled</b>")
-    del bot_cache[cache_key]
-    return up_dest, is_cancelled
+    values = [dump_chats[n] for n in dump_names if n in selected]
+    if multi:
+        return values, is_cancelled
+    return (values[0] if values else None), is_cancelled

@@ -35,7 +35,7 @@ from ...ext_utils.files_utils import get_base_name, is_archive
 from ...ext_utils.status_utils import get_readable_file_size, get_readable_time
 
 from ...ext_utils.media_utils import get_md5_hash, get_media_info
-from ...telegram_helper.message_utils import delete_message
+from ...telegram_helper.message_utils import delete_message, send_message
 from ...telegram_helper.tg_copy import call_with_flood_retry as _call_with_flood_retry
 from ...ext_utils.hyperul_utils import HypertgUpload
 
@@ -334,6 +334,7 @@ class TelegramUploader:
                     LOGGER.error(f"Failed To Send in BotPM:\n{err_msg}")
 
     async def _sequence_copies(self, src_chat):
+        failed = {}
         for entry in self._upload_seq:
             if entry is None:
                 continue
@@ -428,6 +429,19 @@ class TelegramUploader:
                 except Exception as e:
                     if not self._listener.is_cancelled:
                         LOGGER.error(f"Failed to forward to {dest}: {e}")
+                        failed.setdefault(dest, f"{type(e).__name__}: {e}")
+        if failed and not self._listener.is_cancelled:
+            lines = "\n".join(
+                f"<code>{dest}</code> - {str(err)[:120]}" for dest, err in failed.items()
+            )
+            try:
+                await send_message(
+                    self._listener.message,
+                    "<b>Could not copy to these dump chats</b> (make the bot admin "
+                    f"there with post rights):\n{lines}\n\nFiles are safe in the main log chat.",
+                )
+            except Exception:
+                pass
 
     async def _upload_file_task(self, file_, f_path, dirpath, user_session, seq_idx):
         up_path = None
