@@ -136,6 +136,8 @@ when you should use b:(leech by bot)? When your default settings is leech by use
 <b>Named dump chats</b>: -ud
 -ud name (picks a chat by name, e.g. -ud A)
 -ud id/@username (raw chat id or username works too)
+-ud all (copy to all your own dumps, no prompt)
+With 2+ of your own dumps and no -ud, a prompt asks which dump to use ("All dumps" is the default).
 Names come from your own Leech Dump Chats in Leech Settings, merged over the owner's
 LEECH_DUMP_CHATS. On a clash your own wins.
 If the name is not configured, buttons are shown to pick one of the configured dumps.

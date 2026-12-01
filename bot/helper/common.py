@@ -287,12 +287,39 @@ class TaskConfig:
                     seats.append(seat)
         return seats
 
+    async def pick_leech_dump(self):
+        """User has 2+ personal dumps and gave no -ud/-up: ask which one to use.
+        Timeout or "All dumps" keeps the old behaviour (copy to every dump)."""
+        wanted = str(self.dump_dest or "").strip()
+        if wanted.casefold() == "all" and wanted not in dump_chats_for(self.user_id):
+            self.dump_dest = ""  # -ud all: copy to every dump, no prompt
+            return
+        mine = self.user_dict.get("LEECH_DUMP_CHATS")
+        if (
+            self.dump_dest
+            or self.up_dest
+            or self.is_rss
+            or not getattr(self.message, "from_user", None)
+            or not isinstance(mine, dict)
+            or len(mine) < 2
+            or not self.user_dict.get("DUMP_ASK", True)
+        ):
+            return
+        all_label = "All dumps"
+        options = {all_label: "__all__", **{k: v for k, v in mine.items() if k != all_label}}
+        picked, is_cancelled = await open_dump_chat_btns(self.message, options)
+        if is_cancelled:
+            self.is_cancelled = True
+            return
+        if picked and picked != "__all__":
+            self.dump_dest = str(picked)
+
     async def resolve_dump_dest(self, wanted):
         dump_chats = dump_chats_for(self.user_id)
         found = dump_chats.get(wanted)
         if found is not None:
             return found
-        if str(wanted).lstrip("-").isdigit() or str(wanted).startswith("@"):
+        if isinstance(parse_dest(wanted)[0], int) or str(wanted).startswith("@"):
             return wanted
         if not dump_chats:
             raise ValueError(f"Unknown dump chat '{wanted}'! Configured dumps: none")
@@ -565,6 +592,11 @@ class TaskConfig:
                     raise ValueError("You must use the same config to clone!")
         else:
             self.leech_dests = self.own_leech_dests()
+            await self.pick_leech_dump()
+            if self.is_cancelled:
+                return
+            if self.dump_dest:
+                self.leech_dests = []
 
             self.cmd_up_dest = self.up_dest
             if self.cmd_up_dest:

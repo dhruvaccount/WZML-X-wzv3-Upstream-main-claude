@@ -184,6 +184,9 @@ class Clone(TaskListener):
             await send_message(self.message, e)
             await delete_links(self.message)
             return
+        if self.is_cancelled:
+            await delete_links(self.message)
+            return
 
         self._set_mode_engine()
 

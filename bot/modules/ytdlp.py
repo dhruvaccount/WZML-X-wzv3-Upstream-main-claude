@@ -474,6 +474,10 @@ class YtDlp(TaskListener):
             await self.remove_from_same_dir()
             await delete_links(self.message)
             return
+        if self.is_cancelled:
+            await self.remove_from_same_dir()
+            await delete_links(self.message)
+            return
 
         self._set_mode_engine()
 

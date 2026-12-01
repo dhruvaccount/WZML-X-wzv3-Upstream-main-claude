@@ -210,8 +210,9 @@ The message is deleted the moment it arrives.</i>
     ),
     "LEECH_DUMP_CHATS": (
         "Name and chat id per line",
-        "Your own leech dump chats. Every leech gets copied to all of them, and "
-        "each is selectable per task by name with -ud. Names are merged over the "
+        "Your own leech dump chats. With 2 or more, each leech asks which one to use "
+        "(All dumps is the default; turn the prompt off in Leech Settings to copy to all). "
+        "You can also pick one by name with -ud, or use -ud all. Names are merged over the "
         "owner's list and yours wins a clash. Independent of the clone "
         "destinations. Every chat is checked at set time, so the bot must already "
         "be an admin there.",
@@ -452,6 +453,7 @@ async def get_user_settings(from_user, stype="main"):
                 "AUTO_THUMBNAIL",
                 "EQUAL_SPLITS",
                 "MEDIA_GROUP",
+                "DUMP_ASK",
                 "STOP_DUPLICATE",
                 "DEFAULT_UPLOAD",
             ]
@@ -590,6 +592,14 @@ async def get_user_settings(from_user, stype="main"):
                 "Enable Media Group", f"userset {user_id} tog MEDIA_GROUP t"
             )
             media_group = "Disabled"
+        if user_dict.get("DUMP_ASK", True):
+            buttons.data_button(
+                "Disable Dump Prompt", f"userset {user_id} tog DUMP_ASK f"
+            )
+            dump_ask = "Ask each time"
+        else:
+            buttons.data_button("Enable Dump Prompt", f"userset {user_id} tog DUMP_ASK t")
+            dump_ask = "Send to all dumps"
         buttons.data_button("Back", f"userset {user_id} back", "footer")
         buttons.data_button(
             "Close", f"userset {user_id} close", "footer", style=ButtonStyle.DANGER
@@ -603,6 +613,7 @@ async def get_user_settings(from_user, stype="main"):
 ┠ Leech Split Size → <b>{get_readable_file_size(split_size)}</b>
 ┠ Equal Splits → <b>{equal_splits}</b>
 ┠ Media Group → <b>{media_group}</b>
+┠ Dump Prompt → <b>{dump_ask}</b>
 ┠ Leech Prefix → <code>{escape(lprefix)}</code>
 ┠ Leech Suffix → <code>{escape(lsuffix)}</code>
 ┠ Leech Caption → <code>{escape(lcap)}</code>
