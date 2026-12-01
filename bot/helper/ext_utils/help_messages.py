@@ -142,7 +142,7 @@ With 2+ of your own dumps and no -ud, a prompt lets you tick any number of dumps
 Names come from your own Leech Dump Chats in Leech Settings, merged over the owner's
 LEECH_DUMP_CHATS. On a clash your own wins.
 If the name is not configured, buttons are shown to pick one of the configured dumps.
-The chosen chat becomes the upload destination for that task, overriding LEECH_LOG_CHAT.
+The chosen chats only receive a copy; the file itself always goes to LEECH_LOG_CHAT first.
 
 In case you want to specify whether using token.pickle or service accounts you can add tp:gdrive_id (using token.pickle) or sa:gdrive_id (using service accounts) or mtp:gdrive_id (using token.pickle uploaded from usetting).
 DEFAULT_UPLOAD doesn't affect on leech cmds.

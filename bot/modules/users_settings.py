@@ -210,9 +210,9 @@ The message is deleted the moment it arrives.</i>
     ),
     "LEECH_DUMP_CHATS": (
         "Name and chat id per line",
-        "Your own leech dump chats. With 2 or more, each leech asks which one to use "
-        "(All dumps is the default; turn the prompt off in Leech Settings to copy to all). "
-        "You can also pick one by name with -ud, or use -ud all. Names are merged over the "
+        "Your own leech dump chats. With 2 or more, each leech lets you tick which "
+        "ones get a copy (nothing ticked = all; turn the prompt off in Leech Settings "
+        "to always copy to all). You can also use -ud A,B or -ud all. Names are merged over the "
         "owner's list and yours wins a clash. Independent of the clone "
         "destinations. Every chat is checked at set time, so the bot must already "
         "be an admin there.",

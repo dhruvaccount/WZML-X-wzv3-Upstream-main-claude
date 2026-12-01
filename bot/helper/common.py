@@ -348,13 +348,23 @@ class TaskConfig:
     async def check_dump_access(self, seats):
         """Fail early (before a long download) for dumps the bot cannot post to.
         Returns the usable seats and tells the user about the rest."""
+        try:
+            from pyrogram.errors import BadRequest, Forbidden
+
+            definite = (BadRequest, Forbidden)
+        except Exception:
+            definite = ()
         ok, bad = [], []
         for chat, thread in seats:
             try:
                 await TgClient.bot.get_chat(chat)
                 ok.append((chat, thread))
-            except Exception as e:
+            except definite as e:
+                # bot cannot see this chat for sure (not a member, bad id, ...)
                 bad.append(f"<code>{chat}</code> ({type(e).__name__})")
+            except Exception:
+                # flood wait / network hiccup: keep the dump, the copy retries
+                ok.append((chat, thread))
         if bad:
             await send_message(
                 self.message,
