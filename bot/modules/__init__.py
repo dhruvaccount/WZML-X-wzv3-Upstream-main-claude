@@ -1,5 +1,6 @@
 from .bot_settings import send_bot_settings, edit_bot_settings
 from .memory import memory_stats, memory_callback
+from .usage import usage_stats
 from .cancel_task import cancel, cancel_multi, cancel_all_buttons, cancel_all_update
 from .chat_permission import (
     authorize,
@@ -58,6 +59,7 @@ from .ytdlp import ytdl, ytdl_leech
 __all__ = [
     "memory_stats",
     "memory_callback",
+    "usage_stats",
     "send_bot_settings",
     "edit_bot_settings",
     "cancel",

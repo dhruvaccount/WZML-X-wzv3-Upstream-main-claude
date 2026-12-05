@@ -497,6 +497,7 @@ def get_bot_commands():
         "BotSet": "[SUDO] Bot Management Settings",
         "Log": "[SUDO] Get Bot Logs for Internal Working",
         "Memory": "[SUDO] Memory usage, caches and an allocation profiler",
+        "Usage": "[SUDO] [user_id/reply] Tasks & bandwidth used per day and overall",
         "Restart": "[SUDO] Reboot bot",
         "RestartSessions": "[SUDO] Reboot User Sessions",
     }
@@ -596,6 +597,10 @@ def get_help_string():
         elif key == "Stats":
             help_lines.append(
                 f"{cmd_str}: Show stats of the machine where the bot is hosted in."
+            )
+        elif key == "Usage":
+            help_lines.append(
+                f"{cmd_str} [user_id/reply] [days]: Tasks, download and upload usage per day and overall (Only Owner & Sudo)."
             )
         elif key == "Ping":
             help_lines.append(

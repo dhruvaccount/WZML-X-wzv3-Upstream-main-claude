@@ -58,6 +58,7 @@ class BotCommands:
         "GDClean": ["gdclean", "gdc"],
         "Plugins": "plugins",
         "Memory": ["memory", "mem"],
+        "Usage": "usage",
     }
 
     @classmethod
