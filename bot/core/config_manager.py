@@ -42,6 +42,7 @@ class Config:
     DISABLE_SEARCH = False
     DISABLE_STREAM = False
     DISABLE_YTDLP = False
+    DISABLE_USAGE_TRACKING = False
     PLUGIN_INDEXES = []
     EQUAL_SPLITS = False
     EXCLUDED_EXTENSIONS = ""

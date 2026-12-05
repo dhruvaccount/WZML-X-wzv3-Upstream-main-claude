@@ -170,7 +170,7 @@ async def apply_metadata_title(
             )
             await ffmpeg._ffmpeg_progress()
             _, stderr = await self.subproc.communicate()
-            stderr_text = stderr.decode().strip() if stderr else ""
+            stderr_text = stderr.decode(errors="replace").strip() if stderr else ""
 
             if self.is_cancelled:
                 if await aiopath.exists(temp_out):

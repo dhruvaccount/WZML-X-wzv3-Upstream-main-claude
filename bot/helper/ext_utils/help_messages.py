@@ -497,6 +497,7 @@ def get_bot_commands():
         "BotSet": "[SUDO] Bot Management Settings",
         "Log": "[SUDO] Get Bot Logs for Internal Working",
         "Memory": "[SUDO] Memory usage, caches and an allocation profiler",
+        "Usage": "[SUDO] [id/reply/@user/date] Tasks and GB used per user per day",
         "Restart": "[SUDO] Reboot bot",
         "RestartSessions": "[SUDO] Reboot User Sessions",
     }

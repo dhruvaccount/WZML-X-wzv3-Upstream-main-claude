@@ -297,7 +297,7 @@ async def split_file(f_path, split_size, listener):
         return False
     elif code != 0:
         try:
-            stderr = stderr.decode().strip()
+            stderr = stderr.decode(errors="replace").strip()
         except Exception:
             stderr = "Unable to decode the error!"
         LOGGER.error(f"{stderr}. Split Document: {f_path}")
@@ -329,7 +329,7 @@ class SevenZ:
                 line = await wait_for(self._listener.subproc.stdout.readline(), 2)
             except Exception:
                 break
-            line = line.decode().strip()
+            line = line.decode(errors="replace").strip()
             if match := re_search(pattern, line):
                 self._listener.subsize = int(match[1] or match[2])
             await sleep(0.05)
@@ -348,7 +348,7 @@ class SevenZ:
             s += char
             if char == b"%":
                 try:
-                    self._percentage = s.decode().rsplit(" ", 1)[-1].strip()
+                    self._percentage = s.decode(errors="replace").rsplit(" ", 1)[-1].strip()
                     self._processed_bytes = (
                         int(self._percentage.strip("%")) / 100
                     ) * self._listener.subsize
@@ -393,7 +393,7 @@ class SevenZ:
             return False
         elif code != 0:
             try:
-                stderr = stderr.decode().strip()
+                stderr = stderr.decode(errors="replace").strip()
             except Exception:
                 stderr = "Unable to decode the error!"
             LOGGER.error(f"{stderr}. Unable to extract archive!. Path: {f_path}")
@@ -448,7 +448,7 @@ class SevenZ:
             if await aiopath.exists(up_path):
                 await remove(up_path)
             try:
-                stderr = stderr.decode().strip()
+                stderr = stderr.decode(errors="replace").strip()
             except Exception:
                 stderr = "Unable to decode the error!"
             LOGGER.error(f"{stderr}. Unable to zip this path: {dl_path}")

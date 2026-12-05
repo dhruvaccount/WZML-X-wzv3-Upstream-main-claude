@@ -246,14 +246,14 @@ async def get_streams(file):
     stdout, stderr = await process.communicate()
 
     if process.returncode != 0:
-        LOGGER.error(f"Error getting stream info: {stderr.decode().strip()}")
+        LOGGER.error(f"Error getting stream info: {stderr.decode(errors="replace").strip()}")
         return None
 
     try:
         return json.loads(stdout)["streams"]
     except KeyError:
         LOGGER.error(
-            f"No streams found in the ffprobe output: {stdout.decode().strip()}",
+            f"No streams found in the ffprobe output: {stdout.decode(errors="replace").strip()}",
         )
         return None
 
@@ -507,7 +507,7 @@ class FFMpeg:
                 line = await wait_for(self._listener.subproc.stdout.readline(), 60)
             except Exception:
                 break
-            line = line.decode().strip()
+            line = line.decode(errors="replace").strip()
             if not line:
                 break
             if "=" in line:
@@ -595,7 +595,7 @@ class FFMpeg:
             return False
         else:
             try:
-                stderr = stderr.decode().strip()
+                stderr = stderr.decode(errors="replace").strip()
             except Exception:
                 stderr = "Unable to decode the error!"
             LOGGER.error(
@@ -683,7 +683,7 @@ class FFMpeg:
             if not retry:
                 return await self.convert_video(video_file, ext, True)
             try:
-                stderr = stderr.decode().strip()
+                stderr = stderr.decode(errors="replace").strip()
             except Exception:
                 stderr = "Unable to decode the error!"
             LOGGER.error(
@@ -730,7 +730,7 @@ class FFMpeg:
             return False
         else:
             try:
-                stderr = stderr.decode().strip()
+                stderr = stderr.decode(errors="replace").strip()
             except Exception:
                 stderr = "Unable to decode the error!"
             LOGGER.error(
@@ -815,7 +815,7 @@ class FFMpeg:
             return output_file
         else:
             try:
-                stderr = stderr.decode().strip()
+                stderr = stderr.decode(errors="replace").strip()
             except Exception:
                 stderr = "Unable to decode the error!"
             LOGGER.error(
@@ -884,7 +884,7 @@ class FFMpeg:
                 return False
             elif code != 0:
                 try:
-                    stderr = stderr.decode().strip()
+                    stderr = stderr.decode(errors="replace").strip()
                 except Exception:
                     stderr = "Unable to decode the error!"
                 with suppress(Exception):

@@ -47,6 +47,7 @@ from .services import start, start_cb, login, ping, log, log_cb
 from .shell import run_shell
 from .stats import bot_stats, stats_pages, get_packages_version
 from .status import task_status, status_pages
+from .usage import usage_stats
 from .users_settings import (
     get_users_settings,
     edit_user_settings,
@@ -121,6 +122,7 @@ __all__ = [
     "log_cb",
     "run_shell",
     "bot_stats",
+    "usage_stats",
     "stats_pages",
     "get_packages_version",
     "task_status",

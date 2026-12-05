@@ -1,8 +1,10 @@
 from aiofiles.os import remove, path as aiopath
 from asyncio import sleep, TimeoutError
+from html import escape
 from time import time
 from aiohttp.client_exceptions import ClientError
 from aioqbt.exc import AQError
+from psutil import disk_usage
 
 from ... import (
     task_dict,
@@ -11,15 +13,78 @@ from ... import (
     qb_torrents,
     qb_listener_lock,
     LOGGER,
+    DOWNLOAD_DIR,
 )
 from ...core.config_manager import Config
 from ...core.torrent_manager import TorrentManager
 from ..ext_utils.bot_utils import new_task
 from ..ext_utils.files_utils import clean_unwanted
-from ..ext_utils.status_utils import get_readable_time, get_task_by_gid
+from ..ext_utils.status_utils import (
+    get_readable_file_size,
+    get_readable_time,
+    get_task_by_gid,
+)
 from ..ext_utils.task_manager import stop_duplicate_check, limit_checker
 from ..mirror_leech_utils.status_utils.qbit_status import QbittorrentStatus
 from ..telegram_helper.message_utils import update_status_message
+
+
+async def _qb_error_reason(tor):
+    """qBittorrent only reports a bare "error" state. Collect the real cause
+    (best effort, never raises) so the user and the logs show what happened."""
+    details = []
+    try:
+        free = disk_usage(DOWNLOAD_DIR).free
+        size = getattr(tor, "total_size", 0) or getattr(tor, "size", 0) or 0
+        details.append(
+            f"Free disk: {get_readable_file_size(free)} | Torrent: {get_readable_file_size(size)}"
+        )
+        if size and free < size:
+            details.append("Free disk space is smaller than the torrent")
+    except Exception as e:
+        LOGGER.error(f"qB error check (disk): {e}")
+    try:
+        save_path = getattr(tor, "save_path", "")
+        if save_path and not await aiopath.exists(save_path):
+            details.append("Download folder no longer exists (removed by another task?)")
+    except Exception as e:
+        LOGGER.error(f"qB error check (folder): {e}")
+    try:
+        logs = await TorrentManager.qbittorrent.log.get_main()
+        name = (getattr(tor, "name", "") or "")[:40].lower()
+        keys = (
+            "file error",
+            "i/o",
+            "no space",
+            "space left",
+            "permission",
+            "denied",
+            "too long",
+            "read-only",
+            "disk",
+        )
+        mine, other = [], []
+        for entry in list(logs)[-500:]:
+            msg = getattr(entry, "message", None)
+            if msg is None:
+                msg = entry.get("message", "") if hasattr(entry, "get") else str(entry)
+            msg = str(msg)
+            low = msg.lower()
+            if name and name in low:
+                mine.append(msg)
+            elif any(k in low for k in keys):
+                other.append(msg)
+        for msg in (mine or other)[-2:]:
+            details.append("qB log: " + msg.strip()[:220])
+    except Exception as e:
+        LOGGER.error(f"qB error check (log): {e}")
+    LOGGER.error(
+        f"qBittorrent error state for {getattr(tor, 'name', '?')}: "
+        f"{' || '.join(details) or 'no details'}"
+    )
+    if not details:
+        return "qBittorrent reported an error (cause unknown)"
+    return "qBittorrent reported an error | " + escape(" | ".join(details))[:700]
 
 
 async def _remove_torrent(hash_, tag):
@@ -195,7 +260,7 @@ async def _qb_listener():
                         )
                     elif state == "error":
                         await _on_download_error(
-                            "Not enough space for this torrent on device", tor_info
+                            await _qb_error_reason(tor_info), tor_info
                         )
                     elif (
                         int(tor_info.completion_on.timestamp()) != -1

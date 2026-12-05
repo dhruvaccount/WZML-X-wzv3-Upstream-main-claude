@@ -120,6 +120,7 @@ BOOL_VARS = [
     "DISABLE_YTDLP",
     "DISABLE_MEGA",
     "DISABLE_PLUGINS",
+    "DISABLE_USAGE_TRACKING",
     "ENABLE_TELEMETRY",
     "EQUAL_SPLITS",
     "GOFILE_AUTO_CREATE_FOLDER",
@@ -176,6 +177,7 @@ DEFAULT_DESP = {
     "DISABLE_SEARCH": "Disable torrent search plugins. Saves network I/O. Default: False.",
     "DISABLE_STREAM": "Disable streaming. Stops /stream and the stream server. Default: False.",
     "DISABLE_YTDLP": "Disable YouTube/YT-DLP downloads. Default: False.",
+    "DISABLE_USAGE_TRACKING": "Stop recording per-user tasks and GB used (the /usage command). Default: False.",
     "EQUAL_SPLITS": "Split files into equal parts of LEECH_SPLIT_SIZE. Default: False.",
     "EXCLUDED_EXTENSIONS": "File extensions to exclude from upload/clone. Space-separated.",
     "FFMPEG_CMDS": "Custom FFmpeg command presets. Dict format.",
@@ -352,6 +354,7 @@ ONOFF_VARS = [
     "DISABLE_SEARCH",
     "DISABLE_STREAM",
     "DISABLE_YTDLP",
+    "DISABLE_USAGE_TRACKING",
 ]
 ONOFF_VARS.sort()
 
