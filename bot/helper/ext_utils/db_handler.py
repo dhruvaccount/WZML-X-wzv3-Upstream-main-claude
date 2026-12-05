@@ -50,7 +50,6 @@ class DbManager:
             self.db = self._conn.wzmlx
             self._return = False
             await self._index_streams()
-            await self._index_usage()
         except PyMongoError as e:
             LOGGER.error(f"Error in DB connection: {e}")
             self.db = None
@@ -63,13 +62,6 @@ class DbManager:
             await self.db.playlists[_part()].create_index([("items", 1)])
         except PyMongoError as e:
             LOGGER.warning(f"Could not index stream collections: {e}")
-
-    async def _index_usage(self):
-        try:
-            await self.db.usage[_part()].create_index([("uid", 1), ("day", -1)])
-            await self.db.usage[_part()].create_index([("day", -1)])
-        except PyMongoError as e:
-            LOGGER.warning(f"Could not index usage collection: {e}")
 
     async def disconnect(self):
         self._return = True
@@ -247,89 +239,6 @@ class DbManager:
             {"link": link},
             {"$set": {"dump_msg_id": dump_msg_id, "dump_chat": dump_chat}},
         )
-
-    # ---- per-user daily usage (tasks / downloaded bytes / uploaded bytes) ----
-    async def add_usage(self, user_id, day, tasks=0, dl=0, ul=0):
-        """One document per user per day: _id = "<uid>:<YYYY-MM-DD>"."""
-        if self._return:
-            return False
-        await self.db.usage[_part()].update_one(
-            {"_id": f"{user_id}:{day}"},
-            {
-                "$inc": {"tasks": int(tasks), "dl": int(dl), "ul": int(ul)},
-                "$setOnInsert": {"uid": user_id, "day": day},
-            },
-            upsert=True,
-        )
-        return True
-
-    async def get_user_usage(self, user_id):
-        """Every daily row of one user, newest day first."""
-        if self._return:
-            return None
-        rows = self.db.usage[_part()].find({"uid": user_id}).sort("day", -1)
-        return [
-            {
-                "day": row["day"],
-                "tasks": row.get("tasks", 0),
-                "dl": row.get("dl", 0),
-                "ul": row.get("ul", 0),
-            }
-            async for row in rows
-        ]
-
-    async def get_usage_leaderboard(self, since_day=None, limit=10):
-        """Top users by dl+ul, plus bot-wide totals. since_day=None means all time."""
-        if self._return:
-            return None
-        match = {"day": {"$gte": since_day}} if since_day else {}
-        coll = self.db.usage[_part()]
-        cursor = await coll.aggregate(
-            [
-                {"$match": match},
-                {
-                    "$group": {
-                        "_id": "$uid",
-                        "tasks": {"$sum": "$tasks"},
-                        "dl": {"$sum": "$dl"},
-                        "ul": {"$sum": "$ul"},
-                    }
-                },
-                {"$addFields": {"bw": {"$add": ["$dl", "$ul"]}}},
-                {"$sort": {"bw": -1}},
-            ]
-        )
-        users = [
-            {
-                "uid": row["_id"],
-                "tasks": row["tasks"],
-                "dl": row["dl"],
-                "ul": row["ul"],
-            }
-            async for row in cursor
-        ]
-        total = {
-            "users": len(users),
-            "tasks": sum(u["tasks"] for u in users),
-            "dl": sum(u["dl"] for u in users),
-            "ul": sum(u["ul"] for u in users),
-        }
-        return users[:limit], total
-
-    async def set_usage_name(self, user_id, name):
-        """Remember a user's display name so /usage never depends on Telegram lookups."""
-        if self._return:
-            return False
-        await self.db.usage_users[_part()].update_one(
-            {"_id": user_id}, {"$set": {"name": name}}, upsert=True
-        )
-        return True
-
-    async def get_usage_names(self, user_ids):
-        if self._return:
-            return None
-        rows = self.db.usage_users[_part()].find({"_id": {"$in": list(user_ids)}})
-        return {row["_id"]: row.get("name") or "" async for row in rows}
 
     async def add_stream(
         self, token, chat_id, msg_id, poster=None, exp=None, pl=None, pi=0

@@ -30,12 +30,6 @@ from ...core.torrent_manager import TorrentManager
 from ..ext_utils.bot_utils import log_chats, sync_to_async
 from ..ext_utils.links_utils import encode_slink
 from ..ext_utils.db_handler import database
-from ..ext_utils.usage_tracker import (
-    record_download,
-    record_task,
-    record_upload,
-    remember_user,
-)
 from ..ext_utils.files_utils import (
     clean_download,
     clean_target,
@@ -104,19 +98,6 @@ class TaskListener(TaskConfig):
 
     async def on_download_start(self):
         mode_name = "Leech" if self.is_leech else "Mirror"
-        if not getattr(self, "_usage_task", False):
-            self._usage_task = True
-            await record_task(self.user_id)
-            sender = getattr(self.message, "from_user", None) or getattr(
-                self.message, "sender_chat", None
-            )
-            if sender:
-                await remember_user(
-                    self.user_id,
-                    getattr(sender, "first_name", None)
-                    or getattr(sender, "title", None)
-                    or getattr(sender, "username", None),
-                )
         if self.bot_pm and self.is_super_chat:
             self.pm_msg = await send_message(
                 self.user_id,
@@ -235,9 +216,6 @@ class TaskListener(TaskConfig):
         dl_path = f"{self.dir}/{self.name}"
         self.size = await get_path_size(dl_path)
         self.is_file = await aiopath.isfile(dl_path)
-        if not getattr(self, "_usage_dl", False):
-            self._usage_dl = True
-            await record_download(self.user_id, self.size)
 
         if self.seed:
             up_dir = self.up_dir = f"{self.dir}10000"
@@ -454,13 +432,6 @@ class TaskListener(TaskConfig):
             and Config.DATABASE_URL
         ):
             await database.rm_complete_task(self.message.link)
-        if (
-            not getattr(self, "_usage_ul", False)
-            and not self.is_clone
-            and not getattr(self, "is_tg_clone", False)
-        ):
-            self._usage_ul = True
-            await record_upload(self.user_id, self.size)
         msg = (
             f"<b><i>{escape(self.name)}</i></b>\n│"
             f"\n┟ <b>Task Size</b> → {get_readable_file_size(self.size)}"
