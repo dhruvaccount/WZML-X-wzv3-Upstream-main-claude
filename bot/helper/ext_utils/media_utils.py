@@ -1,7 +1,7 @@
 import re
 from ast import literal_eval
 from contextlib import suppress
-from PIL import Image
+from PIL import Image, ImageStat
 from hashlib import md5, sha256
 from aiofiles import open as aiopen
 from aiofiles.os import remove, path as aiopath, makedirs
@@ -350,26 +350,33 @@ async def get_audio_thumbnail(audio_file):
     return output
 
 
-async def get_video_thumbnail(video_file, duration):
+DARK_FRAME_LEVEL = 14  # average brightness (0-255) below this counts as a black frame
+
+
+async def _frame_brightness(path):
+    """Average brightness of an image (0 = black, 255 = white); None if unreadable."""
+
+    def _mean():
+        with Image.open(path) as img:
+            return ImageStat.Stat(img.convert("L").resize((64, 64))).mean[0]
+
+    try:
+        return await sync_to_async(_mean)
+    except Exception as e:
+        LOGGER.error(f"Thumbnail brightness check failed for {path}: {e}")
+        return None
+
+
+async def _grab_frame(video_file, timestamp, output, pin_cores=True):
+    """One ffmpeg attempt. Returns "ok", "fail" or "timeout"."""
     cores, threads = ffmpeg_layout()
-    output_dir = f"{DOWNLOAD_DIR}thumbnails"
-    await makedirs(output_dir, exist_ok=True)
-    output = ospath.join(output_dir, f"{time()}.jpg")
-    if duration is None:
-        duration = (await get_media_info(video_file))[0]
-    if duration == 0:
-        duration = 3
-    duration = duration // 2
     cmd = [
-        "taskset",
-        "-c",
-        f"{cores}",
         BinConfig.FFMPEG_NAME,
         "-hide_banner",
         "-loglevel",
         "error",
         "-ss",
-        f"{duration}",
+        f"{timestamp}",
         "-i",
         video_file,
         "-vf",
@@ -382,19 +389,72 @@ async def get_video_thumbnail(video_file, duration):
         f"{threads}",
         output,
     ]
+    if pin_cores:
+        cmd = ["taskset", "-c", f"{cores}"] + cmd
     try:
         _, err, code = await wait_for(cmd_exec(cmd), timeout=60)
-        if code != 0 or not await aiopath.exists(output):
-            LOGGER.error(
-                f"Error while extracting thumbnail from video. Name: {video_file} stderr: {err}"
-            )
-            return None
-    except Exception:
+    except TimeoutError:
         LOGGER.error(
             f"Error while extracting thumbnail from video. Name: {video_file}. Error: Timeout some issues with ffmpeg with specific arch!"
         )
-        return None
-    return output
+        return "timeout"
+    except Exception as e:
+        LOGGER.error(f"Error while extracting thumbnail from video. Name: {video_file}. Error: {e}")
+        return "fail"
+    if code != 0 or not await aiopath.exists(output):
+        LOGGER.error(
+            f"Error while extracting thumbnail from video. Name: {video_file} stderr: {err}"
+        )
+        return "fail"
+    return "ok"
+
+
+async def get_video_thumbnail(video_file, duration):
+    """Thumbnail frame for a video. Tries the middle first, like before. If that frame
+    is black (or ffmpeg fails), it tries a few other points, and falls back to the
+    brightest frame found, so a video is never left without a thumbnail when any
+    frame can be read."""
+    output_dir = f"{DOWNLOAD_DIR}thumbnails"
+    await makedirs(output_dir, exist_ok=True)
+    if duration is None:
+        duration = (await get_media_info(video_file))[0]
+    if not duration:
+        duration = 3
+    duration = int(duration)
+
+    stamps = []
+    for fraction in (0.5, 0.25, 0.75, 0.1):
+        point = int(duration * fraction)
+        if point not in stamps:
+            stamps.append(point)
+
+    best, best_level = None, -1.0
+    for point in stamps:
+        output = ospath.join(output_dir, f"{time()}.jpg")
+        status = await _grab_frame(video_file, point, output)
+        if status == "fail":
+            # some container setups reject CPU pinning: retry once without it
+            status = await _grab_frame(video_file, point, output, pin_cores=False)
+        if status == "timeout":
+            break
+        if status != "ok":
+            continue
+        level = await _frame_brightness(output)
+        if level is None or level >= DARK_FRAME_LEVEL:
+            if best:
+                with suppress(Exception):
+                    await remove(best)
+            return output
+        LOGGER.info(f"Dark thumbnail frame at {point}s for {video_file}, trying another point")
+        if level > best_level:
+            if best:
+                with suppress(Exception):
+                    await remove(best)
+            best, best_level = output, level
+        else:
+            with suppress(Exception):
+                await remove(output)
+    return best
 
 
 async def get_multiple_frames_thumbnail(video_file, layout, keep_screenshots):
