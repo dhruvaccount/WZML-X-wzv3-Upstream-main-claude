@@ -800,3 +800,34 @@ With the three examples above, a user can run one big task at a time in each bot
 How many big tasks the **whole bot** (all users together) can run at once. When it is full, a new big task is rejected with a "Bot Busy – try another bot or wait" message. Owner and sudo tasks are not counted.
 
 Example: `BIG_TASK_BOT_LIMIT = 2`
+
+
+## 18. Usage tracking (/usage)
+
+The bot records, per user and per day, how many tasks were added and how many GB were downloaded and uploaded. Only the owner and sudo users can read it. The data goes into its own database collections (`usage_daily`, `usage_total`) and never touches your existing data. It needs `DATABASE_URL`. Each bot has its own database, so each bot keeps its own numbers.
+
+### `DISABLE_USAGE_TRACKING`  *(default: `False`)*
+Set `True` to stop recording. It is also in `/bsetting` → Module Settings → On/Off Settings.
+
+Example: `DISABLE_USAGE_TRACKING = True`
+
+**Commands (owner/sudo only)**
+- `/usage` : today's top users and all-time top users, with totals.
+- `/usage 123456789` : one user, last 7 days plus the overall total. Add a number for more days: `/usage 123456789 14` (max 31).
+- `/usage @username`, or reply to a user's message with `/usage`.
+- `/usage today`, `/usage yesterday`, `/usage 2026-12-01` : every user on that day.
+- `/usage help` : short help.
+
+**Starting a new cycle (clear the numbers)**
+- `/clearusage` : shows what would be archived and asks you to confirm. Nothing changes yet.
+- `/clearusage confirm` (or `/clearusage confirm December cycle` to name it) : archives the current numbers as the next cycle and starts again from 0. You have 2 minutes to confirm, and only the person who asked can confirm.
+- `/previousstats` : list of archived cycles (number, dates, users, tasks, GB).
+- `/previousstats 2` : top users of cycle 2. `/previousstats 2 123456789` or `@user`, or reply to a user's message : one user's day-by-day numbers in that cycle.
+- Nothing is deleted when you clear: the old numbers move to the archive. If the archive cannot be written, the live numbers are put back unchanged.
+
+**What is counted**
+- **Tasks:** when a task is added and starts.
+- **Down:** size of the download when it finishes.
+- **Up:** size uploaded when the upload finishes.
+- **Cloned:** Drive/Telegram clones are server-side copies, so they are counted separately and do not add to Down or Up.
+- Days follow the bot's `TIMEZONE`. Cancelled or failed uploads are not counted as uploaded.

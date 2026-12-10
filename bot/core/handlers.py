@@ -358,6 +358,20 @@ async def add_handlers():
     )
     TgClient.bot.add_handler(
         MessageHandler(
+            clear_usage_cmd,
+            filters=command(BotCommands.ClearUsageCommand, case_sensitive=True)
+            & CustomFilters.sudo,
+        )
+    )
+    TgClient.bot.add_handler(
+        MessageHandler(
+            previous_stats,
+            filters=command(BotCommands.PreviousStatsCommand, case_sensitive=True)
+            & CustomFilters.sudo,
+        )
+    )
+    TgClient.bot.add_handler(
+        MessageHandler(
             bot_stats,
             filters=command(BotCommands.StatsCommand, case_sensitive=True)
             & CustomFilters.authorized,

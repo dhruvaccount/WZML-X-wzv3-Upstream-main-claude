@@ -498,6 +498,8 @@ def get_bot_commands():
         "Log": "[SUDO] Get Bot Logs for Internal Working",
         "Memory": "[SUDO] Memory usage, caches and an allocation profiler",
         "Usage": "[SUDO] [id/reply/@user/date] Tasks and GB used per user per day",
+        "ClearUsage": "[SUDO] Archive the current usage numbers and start from 0 (asks to confirm)",
+        "PreviousStats": "[SUDO] [number] [id/@user] Usage numbers of cleared cycles",
         "Restart": "[SUDO] Reboot bot",
         "RestartSessions": "[SUDO] Reboot User Sessions",
     }

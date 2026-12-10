@@ -59,6 +59,8 @@ class BotCommands:
         "Plugins": "plugins",
         "Memory": ["memory", "mem"],
         "Usage": ["usage", "usg"],
+        "ClearUsage": ["clearusage", "cusg"],
+        "PreviousStats": ["previousstats", "pstats"],
     }
 
     @classmethod
