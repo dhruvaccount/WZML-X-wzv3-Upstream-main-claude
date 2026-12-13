@@ -287,6 +287,18 @@ class TaskConfig:
                     seats.append(seat)
         return seats
 
+    @staticmethod
+    def _can_upload(member, chat):
+        """True when this account is an admin that may post in the chat.
+        Channels need "Post Messages". Deleting other people's messages is NOT
+        needed to upload, so it is not required any more."""
+        privileges = getattr(member, "privileges", None)
+        if not privileges or not privileges.can_manage_chat:
+            return False
+        if chat.type == ChatType.CHANNEL and not privileges.can_post_messages:
+            return False
+        return True
+
     async def pick_leech_dump(self):
         """User has 2+ personal dumps and gave no -ud/-up: let them tick any
         number of dumps. Nothing ticked / timeout = copy to every dump."""
@@ -724,10 +736,7 @@ class TaskConfig:
                                 self.transmission_mode = "bot"
                             else:
                                 member = await chat.get_member(uploader_id)
-                                if (
-                                    not member.privileges.can_manage_chat
-                                    or not member.privileges.can_delete_messages
-                                ):
+                                if not self._can_upload(member, chat):
                                     self.transmission_mode = "bot"
 
                 try:
@@ -748,13 +757,11 @@ class TaskConfig:
                         ChatType.FORUM,
                     ]:
                         member = await chat.get_member(uploader_id)
-                        if (
-                            not member.privileges.can_manage_chat
-                            or not member.privileges.can_delete_messages
-                        ):
+                        if not self._can_upload(member, chat):
                             if self.transmission_mode == "bot":
                                 raise ValueError(
-                                    "You don't have enough privileges in this chat!"
+                                    "The bot is not an admin that can post in this chat! "
+                                    "Add it as admin (for a channel, turn on Post Messages) and try again."
                                 )
                             else:
                                 self.transmission_mode = "user"
